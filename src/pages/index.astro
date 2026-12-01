@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import NewsletterForm from '../components/NewsletterForm.astro';
+import { withAmazonTag } from '../data/affiliates';
 import {
   BookSlug,
   bookDetailsHref,
@@ -20,7 +21,7 @@ const quoteBook =
   upcomingBooks.length > 0 ? pickQuoteBook(releasedBooks, bandQuoteBook.title) : undefined;
 
 function previewHref(book: Book): string | undefined {
-  if (book.amazonLink) return book.amazonLink;
+  if (book.amazonLink) return withAmazonTag(book.amazonLink);
   return book.links?.[0]?.href;
 }
 
@@ -84,7 +85,12 @@ function previewLabel(book: Book): string {
           <div class="spotlight-actions">
             <a href="/books" class="btn btn-wine">Learn More</a>
             {latestBook.amazonLink && (
-              <a href={latestBook.amazonLink} target="_blank" rel="noopener noreferrer" class="btn btn-dark">
+              <a
+                href={withAmazonTag(latestBook.amazonLink)}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                class="btn btn-dark"
+              >
                 Order on Amazon
               </a>
             )}
@@ -135,7 +141,7 @@ function previewLabel(book: Book): string {
                   <a
                     href={previewHref(book)}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel={book.amazonLink ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
                     class="tile-link tile-link-amazon"
                   >
                     {previewLabel(book)}
@@ -188,9 +194,9 @@ function previewLabel(book: Book): string {
               <a href={bookDetailsHref(book.slug)} class="tile-link">More details →</a>
               {(book.amazonLink || book.links?.[0]?.href) && (
                 <a
-                  href={book.amazonLink ?? book.links?.[0]?.href}
+                  href={book.amazonLink ? withAmazonTag(book.amazonLink) : book.links?.[0]?.href}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={book.amazonLink ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
                   class="tile-link tile-link-amazon"
                 >
                   {book.amazonLink ? 'Amazon →' : 'Read →'}

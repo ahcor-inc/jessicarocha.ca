@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import NewsletterForm from '../components/NewsletterForm.astro';
+import { AMAZON_AUTHOR_STORE_AFFILIATE, withAmazonTag } from '../data/affiliates';
 import {
   GOOGLE_PLAY_CURSED_BLOOD,
   bookMetaLabel,
@@ -9,6 +10,16 @@ import {
   upcomingBooksPageEntries,
   type BookPageEntry,
 } from '../data/books';
+
+function outboundHref(label: string, href: string): string {
+  return label.toLowerCase().includes('amazon') ? withAmazonTag(href) : href;
+}
+
+function outboundRel(label: string): string {
+  return label.toLowerCase().includes('amazon')
+    ? 'sponsored noopener noreferrer'
+    : 'noopener noreferrer';
+}
 
 const bookSchemas = releasedBooksPageEntries.map((book) => ({
   '@context': 'https://schema.org',
@@ -101,9 +112,9 @@ function showEntryMeta(book: BookPageEntry): boolean {
             <div class="entry-actions">
               {(book.links ?? []).map((link, idx) => (
                 <a
-                  href={link.href}
+                  href={outboundHref(link.label, link.href)}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={outboundRel(link.label)}
                   class:list={['btn', idx === 0 ? 'btn-dark' : 'btn-wine']}
                 >
                   {link.label}
@@ -164,9 +175,9 @@ function showEntryMeta(book: BookPageEntry): boolean {
                   {(book.links ?? []).length > 0 ? (
                     (book.links ?? []).map((link, idx) => (
                       <a
-                        href={link.href}
+                        href={outboundHref(link.label, link.href)}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel={outboundRel(link.label)}
                         class:list={['btn', idx === 0 ? 'btn-dark' : 'btn-wine']}
                       >
                         {link.label}
@@ -194,9 +205,9 @@ function showEntryMeta(book: BookPageEntry): boolean {
       </p>
       <div class="reading-band-actions">
         <a
-          href="https://www.amazon.ca/stores/Jessica-Rocha/author/B08Q3XDPJF"
+          href={AMAZON_AUTHOR_STORE_AFFILIATE}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="sponsored noopener noreferrer"
           class="btn btn-light"
         >
           Amazon Author Page

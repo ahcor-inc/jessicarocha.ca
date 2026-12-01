@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import NewsletterForm from '../components/NewsletterForm.astro';
+import { AMAZON_AUTHOR_STORE_AFFILIATE } from '../data/affiliates';
 import { GOOGLE_PLAY_CURSED_BLOOD } from '../data/books';
 
 const contactEndpoint = import.meta.env.PUBLIC_CONTACT_FORM_ENDPOINT ?? '';
@@ -134,7 +135,7 @@ const MAX_MESSAGE = 10000;
               </a>
             </li>
             <li>
-              <a href="https://www.amazon.ca/stores/Jessica-Rocha/author/B08Q3XDPJF" target="_blank" rel="noopener noreferrer">
+              <a href={AMAZON_AUTHOR_STORE_AFFILIATE} target="_blank" rel="sponsored noopener noreferrer">
                 <span class="social-name">Amazon</span>
                 <span class="social-handle">Author Page</span>
               </a>

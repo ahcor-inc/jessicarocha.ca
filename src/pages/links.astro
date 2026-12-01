@@ -1,0 +1,256 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NewsletterForm from '../components/NewsletterForm.astro';
+import { affiliates } from '../data/affiliates';
+---
+
+<BaseLayout
+  title="Affiliate / Discount Links — Jessica Rocha"
+  description="Referral links and discount codes from Jessica Rocha — Galatea, Poshmark, The Barbarian, and more."
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="section-label">Support</p>
+      <h1 class="serif page-title">Affiliate / Discount Links</h1>
+      <span class="rule"></span>
+    </div>
+  </section>
+
+  <section class="section-gap">
+    <div class="container links-intro">
+      <p class="intro-headline serif">
+        If you want to support me in other ways here are my referral links/discount codes. Thank you!
+      </p>
+      <p class="disclosure">
+        Some links are referral or affiliate links. Using them may earn a small commission or credit at no extra cost to you.
+      </p>
+    </div>
+
+    <div class="container affiliates-list">
+      {affiliates.map((affiliate) => (
+        <article id={affiliate.slug} class="affiliate-entry">
+          <div class="affiliate-header">
+            {affiliate.discount && (
+              <span class="book-badge">{affiliate.discount}</span>
+            )}
+            <h2 class="affiliate-name serif">{affiliate.name}</h2>
+            <span class="rule rule-left"></span>
+          </div>
+
+          <p class="affiliate-desc">{affiliate.description}</p>
+
+          {affiliate.instructions && (
+            <p class="affiliate-instructions">{affiliate.instructions}</p>
+          )}
+
+          {affiliate.code && (
+            <div class="code-row">
+              <code class="affiliate-code">{affiliate.code}</code>
+              <button
+                type="button"
+                class="copy-btn"
+                data-code={affiliate.code}
+                aria-label={`Copy code ${affiliate.code}`}
+              >
+                Copy
+              </button>
+            </div>
+          )}
+
+          <div class="affiliate-actions">
+            <a
+              href={affiliate.href}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              class="btn btn-wine"
+            >
+              {affiliate.ctaLabel}
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <NewsletterForm />
+</BaseLayout>
+
+<style>
+.page-hero {
+  background: var(--surface-raised);
+  padding-block: clamp(6rem, 14vw, 10rem) 3rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-title {
+  font-size: clamp(2.2rem, 6vw, 4.2rem);
+  font-weight: 300;
+  margin-top: 0.5rem;
+}
+
+.links-intro {
+  max-width: 720px;
+  margin-inline: auto;
+  text-align: center;
+  margin-bottom: clamp(2.5rem, 6vw, 4rem);
+}
+
+.intro-headline {
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  font-weight: 300;
+  font-style: italic;
+  line-height: 1.55;
+  color: var(--text);
+  margin-bottom: 1.25rem;
+}
+
+.disclosure {
+  font-size: 0.85rem;
+  color: var(--charcoal-mid);
+  line-height: 1.7;
+}
+
+.affiliates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.affiliate-entry {
+  padding-block: clamp(2rem, 5vw, 3rem);
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 6rem;
+}
+
+.affiliate-entry:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.affiliate-header .book-badge {
+  margin-bottom: 0.75rem;
+}
+
+.affiliate-name {
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  font-weight: 400;
+  margin-bottom: 0;
+}
+
+.affiliate-desc {
+  color: var(--charcoal-mid);
+  line-height: 1.88;
+  margin-bottom: 0.85rem;
+}
+
+.affiliate-instructions {
+  color: var(--charcoal-mid);
+  font-size: 0.95rem;
+  line-height: 1.75;
+  margin-bottom: 1.25rem;
+}
+
+.code-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.affiliate-code {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Menlo, monospace;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  padding: 0.65em 1em;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding-block: 0;
+  padding-inline: 1.5em;
+  line-height: 1.2;
+  box-sizing: border-box;
+  cursor: pointer;
+  color: var(--wine-light);
+  background: var(--surface-raised);
+  border: 1.5px solid var(--wine-light);
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+
+.copy-btn:hover,
+.copy-btn:focus-visible {
+  background: var(--wine);
+  color: var(--text);
+  border-color: var(--wine);
+  outline: none;
+}
+
+.copy-btn.is-copied {
+  background: var(--wine);
+  color: var(--text);
+  border-color: var(--wine);
+}
+
+.affiliate-actions {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .links-intro { text-align: center; }
+  .rule-left { margin-inline: auto; }
+  .affiliate-entry { text-align: center; }
+  .code-row { justify-content: center; }
+  .affiliate-actions { justify-content: center; }
+}
+</style>
+
+<script>
+document.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const code = btn.dataset.code;
+    if (!code) return;
+
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const input = document.createElement('textarea');
+      input.value = code;
+      input.setAttribute('readonly', '');
+      input.style.position = 'absolute';
+      input.style.left = '-9999px';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+
+    const original = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.classList.add('is-copied');
+    window.setTimeout(() => {
+      btn.textContent = original;
+      btn.classList.remove('is-copied');
+    }, 1600);
+  });
+});
+</script>
