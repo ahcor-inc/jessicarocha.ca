@@ -41,8 +41,8 @@ Notes on each directive:
 - `frame-src https://challenges.cloudflare.com` — Turnstile widget iframe.
 - `style-src ... https://fonts.googleapis.com` — Google Fonts stylesheet.
 - `font-src ... https://fonts.gstatic.com` — Google Fonts files.
-- `connect-src 'self' https:` — Worker `*.workers.dev`, Buttondown subscribe, any HTTPS XHR. Tighten to specific hostnames if you want stricter exfil protection.
-- `form-action 'self' https://buttondown.com` — Newsletter form posts to Buttondown.
+- `connect-src 'self' https:` — Worker `*.workers.dev` (contact form and `/subscribe`), any HTTPS XHR. Tighten to specific hostnames if you want stricter exfil protection.
+- `form-action 'self' https://buttondown.com` — Contact page CSP leftover. Newsletter signup is a `fetch` to the Worker, not a form post to Buttondown.
 - `frame-ancestors 'none'` — clickjacking protection (replaces and supersedes `X-Frame-Options` for modern browsers).
 
 ## After the Transform Rules are live

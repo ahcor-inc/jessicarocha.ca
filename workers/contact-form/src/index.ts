@@ -5,6 +5,7 @@ export interface Env {
   CONTACT_FROM_NAME: string;
   ALLOWED_ORIGINS: string;
   TURNSTILE_SECRET?: string;
+  BUTTONDOWN_API_KEY?: string;
   RATE_LIMIT?: KVNamespace;
   RATE_LIMIT_MAX?: string;
   RATE_LIMIT_WINDOW_SEC?: string;
@@ -33,6 +34,7 @@ const MAX_MESSAGE = 10000;
 const MAX_BODY_BYTES = 32768;
 const DEFAULT_RATE_LIMIT_MAX = 5;
 const DEFAULT_RATE_LIMIT_WINDOW_SEC = 900;
+const BUTTONDOWN_SUBSCRIBERS_URL = 'https://api.buttondown.com/v1/subscribers';
 const BAD_REQUEST_MSG = 'Invalid submission';
 const GENERIC_FORBIDDEN_MSG = 'Forbidden';
 
@@ -157,14 +159,18 @@ async function readJsonBody(request: Request): Promise<ContactPayload | null> {
   }
 }
 
-async function checkRateLimit(env: Env, ip: string): Promise<{ allowed: boolean; retryAfter?: number }> {
+async function checkRateLimit(
+  env: Env,
+  ip: string,
+  bucket = 'contact',
+): Promise<{ allowed: boolean; retryAfter?: number }> {
   if (!env.RATE_LIMIT) return { allowed: true };
 
   const maxRequests = Number.parseInt(env.RATE_LIMIT_MAX ?? '', 10) || DEFAULT_RATE_LIMIT_MAX;
   const windowSec =
     Number.parseInt(env.RATE_LIMIT_WINDOW_SEC ?? '', 10) || DEFAULT_RATE_LIMIT_WINDOW_SEC;
   const windowMs = windowSec * 1000;
-  const key = `contact:ip:${ip}`;
+  const key = `${bucket}:ip:${ip}`;
   const now = Date.now();
 
   const raw = await env.RATE_LIMIT.get(key);
@@ -209,6 +215,154 @@ async function verifyTurnstile(
 
   const data = (await res.json()) as { success?: boolean };
   return data.success === true;
+}
+
+function validateSubscribe(
+  data: ContactPayload,
+): { ok: true; email: string } | { ok: false; reason: string } {
+  if (typeof data.company === 'string' && data.company.trim() !== '') {
+    return { ok: false, reason: 'honeypot' };
+  }
+
+  const email = stripCrLf(String(data.email ?? '').trim().toLowerCase());
+  if (!email || email.length > 254) return { ok: false, reason: 'email' };
+  if (!EMAIL_RE.test(email)) return { ok: false, reason: 'email-format' };
+  if ((email.match(/@/g) ?? []).length !== 1) return { ok: false, reason: 'email-at' };
+
+  return { ok: true, email };
+}
+
+function safeReferrer(referrer: string | null, allowed: string[]): string | undefined {
+  if (!referrer) return undefined;
+  let url: URL;
+  try {
+    url = new URL(referrer);
+  } catch {
+    return undefined;
+  }
+  if (!isAllowedOrigin(url.origin, allowed)) return undefined;
+  const value = url.toString();
+  if (value.length > 500) return undefined;
+  return value;
+}
+
+async function subscribeViaButtondown(
+  env: Env,
+  email: string,
+  ip: string,
+  referrer: string | undefined,
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const payload: Record<string, string> = {
+    email_address: email,
+    type: 'regular',
+  };
+  if (ip !== 'unknown') payload.ip_address = ip;
+  if (referrer) payload.referrer_url = referrer;
+
+  const res = await fetch(BUTTONDOWN_SUBSCRIBERS_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Token ${env.BUTTONDOWN_API_KEY}`,
+      'Content-Type': 'application/json',
+      'X-Buttondown-Collision-Behavior': 'add',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 200 || res.status === 201) {
+    await res.body?.cancel();
+    return { ok: true };
+  }
+
+  let code = '';
+  try {
+    const data = (await res.json()) as { code?: string };
+    if (typeof data.code === 'string') code = data.code;
+  } catch {
+    code = '';
+  }
+  console.error('Buttondown error', res.status, code);
+
+  if (code === 'email_already_exists') return { ok: true };
+  if (code === 'email_invalid') {
+    return { ok: false, status: 400, message: 'Please enter a valid email address.' };
+  }
+  if (code === 'subscriber_suppressed') {
+    return {
+      ok: false,
+      status: 409,
+      message: "That email address can't be subscribed.",
+    };
+  }
+  if (res.status === 429) {
+    return {
+      ok: false,
+      status: 429,
+      message: 'Too many attempts. Please wait a few minutes and try again.',
+    };
+  }
+  return { ok: false, status: 502, message: "Couldn't subscribe. Please try again." };
+}
+
+async function handleSubscribe(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  allowed: string[],
+  ip: string,
+): Promise<Response> {
+  const rate = await checkRateLimit(env, ip, 'subscribe');
+  if (!rate.allowed) {
+    return jsonResponse(
+      { error: 'Too many attempts. Please wait a few minutes and try again.' },
+      429,
+      origin,
+      allowed,
+      { 'Retry-After': String(rate.retryAfter ?? 60) },
+    );
+  }
+
+  const data = await readJsonBody(request);
+  if (!data) {
+    console.error('Invalid JSON body');
+    return jsonResponse({ error: 'Invalid submission' }, 400, origin, allowed);
+  }
+
+  const validated = validateSubscribe(data);
+  if (!validated.ok) {
+    console.error('Subscribe validation failed:', validated.reason);
+    const message =
+      validated.reason === 'honeypot' ? 'Invalid submission' : 'Please enter a valid email address.';
+    return jsonResponse({ error: message }, 400, origin, allowed);
+  }
+
+  if (!env.BUTTONDOWN_API_KEY) {
+    return jsonResponse(
+      { error: 'Newsletter signup is unavailable right now.' },
+      503,
+      origin,
+      allowed,
+    );
+  }
+
+  try {
+    const result = await subscribeViaButtondown(
+      env,
+      validated.email,
+      ip,
+      safeReferrer(request.headers.get('Referer'), allowed),
+    );
+    if (result.ok) {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders(origin, allowed),
+      });
+    }
+    return jsonResponse({ error: result.message }, result.status, origin, allowed);
+  } catch (err) {
+    console.error('Subscribe failed', err);
+    return jsonResponse({ error: "Couldn't subscribe. Please try again." }, 502, origin, allowed);
+  }
 }
 
 function escapeHtml(text: string): string {
@@ -289,6 +443,11 @@ export default {
     }
 
     const ip = getClientIp(request);
+    const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    if (path === '/subscribe') {
+      return handleSubscribe(request, env, origin, allowed, ip);
+    }
+
     const rate = await checkRateLimit(env, ip);
     if (!rate.allowed) {
       return jsonResponse(

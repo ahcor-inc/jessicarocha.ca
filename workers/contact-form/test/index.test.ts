@@ -134,6 +134,42 @@ describe('contact-form worker', () => {
       expect(res.status).toBe(400);
     });
 
+    it('rejects a subscribe honeypot with 400', async () => {
+      const res = await SELF.fetch('https://worker.test/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: ALLOWED_ORIGIN,
+        },
+        body: JSON.stringify({ email: 'jane@example.com', company: 'spammer corp' }),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('rejects an invalid subscribe email with 400', async () => {
+      const res = await SELF.fetch('https://worker.test/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: ALLOWED_ORIGIN,
+        },
+        body: JSON.stringify({ email: 'not-an-email', company: '' }),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 503 for a valid subscribe when Buttondown is not configured', async () => {
+      const res = await SELF.fetch('https://worker.test/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: ALLOWED_ORIGIN,
+        },
+        body: JSON.stringify({ email: 'jane@example.com', company: '' }),
+      });
+      expect(res.status).toBe(503);
+    });
+
     it('rejects malformed JSON with 400', async () => {
       const res = await SELF.fetch(WORKER_URL, {
         method: 'POST',

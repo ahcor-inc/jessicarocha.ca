@@ -28,7 +28,7 @@ See [`docs/SECURITY-HEADERS.md`](../../docs/SECURITY-HEADERS.md) for optional Cl
 2. Copy the **site key** → Astro `PUBLIC_TURNSTILE_SITE_KEY` (local `.env` + GitHub Actions variable).
 3. Copy the **secret key** → Worker secret:
    ```bash
-   yarn wrangler secret put TURNSTILE_SECRET
+   pnpm wrangler secret put TURNSTILE_SECRET
    ```
 4. Use Cloudflare's test keys for local development if needed.
 
@@ -39,8 +39,8 @@ When `TURNSTILE_SECRET` is not set on the Worker, Turnstile verification is skip
 If you clone this repo fresh, create namespaces and update `wrangler.toml`:
 
 ```bash
-yarn wrangler kv namespace create RATE_LIMIT
-yarn wrangler kv namespace create RATE_LIMIT --preview
+pnpm wrangler kv namespace create RATE_LIMIT
+pnpm wrangler kv namespace create RATE_LIMIT --preview
 ```
 
 Paste the returned `id` and `preview_id` into `[[kv_namespaces]]` in `wrangler.toml`.
@@ -49,10 +49,11 @@ Paste the returned `id` and `preview_id` into `[[kv_namespaces]]` in `wrangler.t
 
 ```bash
 cd workers/contact-form
-yarn install
-yarn wrangler secret put BREVO_API_KEY
-yarn wrangler secret put TURNSTILE_SECRET
-yarn deploy
+pnpm install
+pnpm wrangler secret put BREVO_API_KEY
+pnpm wrangler secret put TURNSTILE_SECRET
+pnpm wrangler secret put BUTTONDOWN_API_KEY
+pnpm deploy
 ```
 
 After deploy, copy the Worker URL into:
@@ -64,14 +65,15 @@ Optional: edit `wrangler.toml` `[vars]` for `CONTACT_TO_EMAIL`, `CONTACT_FROM_EM
 
 ## Secrets vs vars
 
-| Name | Where | Purpose |
-|------|--------|---------|
-| `BREVO_API_KEY` | `wrangler secret put` only | Brevo API authentication |
-| `TURNSTILE_SECRET` | `wrangler secret put` only | Turnstile siteverify |
-| `CONTACT_TO_EMAIL` | `wrangler.toml` | Inbox that receives submissions |
-| `CONTACT_FROM_EMAIL` | `wrangler.toml` | Verified Brevo sender |
-| `ALLOWED_ORIGINS` | `wrangler.toml` | CORS allowlist (comma-separated) |
-| `RATE_LIMIT_MAX` | `wrangler.toml` | Max submissions per IP per window |
-| `RATE_LIMIT_WINDOW_SEC` | `wrangler.toml` | Rate limit window in seconds |
+| Name                    | Where                      | Purpose                           |
+| ----------------------- | -------------------------- | --------------------------------- |
+| `BREVO_API_KEY`         | `wrangler secret put` only | Brevo API authentication          |
+| `BUTTONDOWN_API_KEY`    | `wrangler secret put` only | Buttondown API token for one-click subscribe |
+| `TURNSTILE_SECRET`      | `wrangler secret put` only | Turnstile siteverify              |
+| `CONTACT_TO_EMAIL`      | `wrangler.toml`            | Inbox that receives submissions   |
+| `CONTACT_FROM_EMAIL`    | `wrangler.toml`            | Verified Brevo sender             |
+| `ALLOWED_ORIGINS`       | `wrangler.toml`            | CORS allowlist (comma-separated)  |
+| `RATE_LIMIT_MAX`        | `wrangler.toml`            | Max submissions per IP per window |
+| `RATE_LIMIT_WINDOW_SEC` | `wrangler.toml`            | Rate limit window in seconds      |
 
 Do not commit `BREVO_API_KEY`, `TURNSTILE_SECRET`, or add them to Astro `PUBLIC_*` variables.

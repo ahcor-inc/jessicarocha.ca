@@ -2,7 +2,7 @@
 
 Source for [jessicarocha.ca](https://jessicarocha.ca), the official website of Canadian supernatural-romance author Jessica Rocha.
 
-Static [Astro](https://astro.build) site deployed to GitHub Pages, with a Cloudflare Worker (`workers/contact-form/`) that proxies contact-form submissions to [Brevo](https://www.brevo.com) for delivery. Newsletter signups go to [Buttondown](https://buttondown.com).
+Static [Astro](https://astro.build) site deployed to GitHub Pages, with a Cloudflare Worker (`workers/contact-form/`) that proxies contact-form submissions to [Brevo](https://www.brevo.com) for delivery. Newsletter signups go through that same Worker to the [Buttondown](https://buttondown.com) API and are subscribed immediately.
 
 ## Stack
 
@@ -10,34 +10,34 @@ Static [Astro](https://astro.build) site deployed to GitHub Pages, with a Cloudf
 - **Hosting:** GitHub Pages (apex `jessicarocha.ca`, proxied through Cloudflare)
 - **Contact form backend:** Cloudflare Worker → Brevo transactional API
 - **Bot mitigation:** Cloudflare Turnstile + honeypot + KV rate limiting
-- **Newsletter:** Buttondown embed
+- **Newsletter:** Cloudflare Worker → Buttondown API (subscribed on click, no confirmation email)
 - **CI/CD:** GitHub Actions (Pages deploy + Worker deploy)
 
 ## Local development
 
 ```sh
 cp .env.example .env       # fill in the three PUBLIC_* values
-yarn install
-yarn dev                   # http://localhost:4321
+pnpm install
+pnpm dev                   # http://localhost:4321
 ```
 
 Useful scripts:
 
-| Command | What it does |
-|---|---|
-| `yarn dev` | Astro dev server |
-| `yarn build` | Production build to `dist/` |
-| `yarn preview` | Serve the built site locally |
-| `yarn typecheck` | `astro check` — type-check `.astro` files |
-| `yarn format` | Format all source files with Prettier |
-| `yarn format:check` | Verify formatting without writing |
+| Command             | What it does                              |
+| ------------------- | ----------------------------------------- |
+| `pnpm dev`          | Astro dev server                          |
+| `pnpm build`        | Production build to `dist/`               |
+| `pnpm preview`      | Serve the built site locally              |
+| `pnpm typecheck`    | `astro check` — type-check `.astro` files |
+| `pnpm format`       | Format all source files with Prettier     |
+| `pnpm format:check` | Verify formatting without writing         |
 
 To test the contact form end-to-end against a local Worker, run the Worker separately and point `PUBLIC_CONTACT_FORM_ENDPOINT` in `.env` at its dev URL:
 
 ```sh
 cd workers/contact-form
-yarn install
-yarn run dev               # wrangler dev — usually http://localhost:8787
+pnpm install
+pnpm run dev               # wrangler dev — usually http://localhost:8787
 ```
 
 ## First-time setup (fork / new deployment)
@@ -45,24 +45,28 @@ yarn run dev               # wrangler dev — usually http://localhost:8787
 If you're standing this site up fresh (your own fork, or a different domain), the order below works end-to-end. Most steps are one-time.
 
 ### Prerequisites
+
 - Node 22+
-- Yarn
+- pnpm 12 (`packageManager` in `package.json` pins the exact version)
 - Wrangler: `npm i -g wrangler && wrangler login`
 - Cloudflare account (free tier is fine)
 - GitHub repo with Pages enabled
 
 ### 1. Buttondown (newsletter)
+
 1. Sign up at [buttondown.com](https://buttondown.com).
-2. Your username appears in the embed URL: `https://buttondown.com/<username>`.
-3. Save the username for `PUBLIC_BUTTONDOWN_USERNAME`.
+2. Create an API key under Settings → API.
+3. Store it as the Worker secret `BUTTONDOWN_API_KEY`. The site never embeds this key. Signups are created as active subscribers, so readers are not sent a confirmation email.
 
 ### 2. Brevo (transactional email)
+
 1. Sign up at [brevo.com](https://brevo.com).
 2. **Verify your sender address** under Senders, Domains & Dedicated IPs → Senders → Add a Sender. Brevo blocks delivery from unverified senders, so this step is non-optional. The address you verify is what you'll set as `CONTACT_FROM_EMAIL`.
 3. (Recommended) Add SPF + DKIM records for your domain so deliverability isn't trash. Brevo provides the exact records under Senders → Domains.
 4. Generate an API key under Account → SMTP & API → API Keys → Create. Save it — it's only shown once. This becomes the Worker secret `BREVO_API_KEY`.
 
 ### 3. Cloudflare Turnstile (CAPTCHA)
+
 1. Cloudflare dashboard → Turnstile → **Add Site**.
 2. Widget mode: **Managed** is the safe default.
 3. **Hostnames:** add every origin the contact form will be submitted from. For this site that's `jessicarocha.ca`, `www.jessicarocha.ca`, and `localhost` (for dev).
@@ -83,6 +87,7 @@ wrangler kv namespace create RATE_LIMIT --preview
 Copy the two returned namespace IDs into `wrangler.toml` under `[[kv_namespaces]]` (`id` and `preview_id`).
 
 Edit `wrangler.toml` `[vars]`:
+
 - `CONTACT_TO_EMAIL` — the inbox that receives messages.
 - `CONTACT_FROM_EMAIL` — the Brevo-verified sender from step 2.
 - `CONTACT_FROM_NAME` — display name on outgoing mail.
@@ -92,6 +97,7 @@ Set the secrets:
 
 ```sh
 wrangler secret put BREVO_API_KEY
+wrangler secret put BUTTONDOWN_API_KEY
 wrangler secret put TURNSTILE_SECRET   # optional but strongly recommended
 ```
 
@@ -107,7 +113,6 @@ The deployed URL (`https://<worker-name>.<account>.workers.dev`) becomes `PUBLIC
 
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 2. **Settings → Secrets and variables → Actions → Variables** tab (the **Variables** tab, **not** Secrets — these are public values inlined into the built HTML):
-   - `PUBLIC_BUTTONDOWN_USERNAME`
    - `PUBLIC_CONTACT_FORM_ENDPOINT`
    - `PUBLIC_TURNSTILE_SITE_KEY`
 
@@ -135,21 +140,21 @@ The deployed URL (`https://<worker-name>.<account>.workers.dev`) becomes `PUBLIC
 
 GitHub Pages cannot serve custom HTTP response headers. With the domain proxied through Cloudflare, security headers are applied at the edge via **Transform Rules → Modify Response Header**:
 
-| Header | Value |
-|---|---|
-| `X-Frame-Options` | `DENY` |
-| `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
-| `Content-Security-Policy` | See `docs/SECURITY-HEADERS.md` |
+| Header                    | Value                                      |
+| ------------------------- | ------------------------------------------ |
+| `X-Frame-Options`         | `DENY`                                     |
+| `X-Content-Type-Options`  | `nosniff`                                  |
+| `Referrer-Policy`         | `strict-origin-when-cross-origin`          |
+| `Permissions-Policy`      | `camera=(), microphone=(), geolocation=()` |
+| `Content-Security-Policy` | See `docs/SECURITY-HEADERS.md`             |
 
 Until those rules are in place, a fallback CSP `<meta>` tag is emitted on the contact page only (see `src/layouts/BaseLayout.astro`). Once the edge headers are deployed, the meta tag can be removed.
 
 ## Testing
 
 ```sh
-yarn typecheck                                 # type-check the Astro project
-cd workers/contact-form && yarn test           # vitest against the worker
+pnpm typecheck                                 # type-check the Astro project
+cd workers/contact-form && pnpm test           # vitest against the worker
 ```
 
 The Worker test suite (`workers/contact-form/test/index.test.ts`) covers method handling, origin allowlist, and input validation. It runs under `@cloudflare/vitest-pool-workers` so the actual `fetch` handler is exercised against the workerd runtime with an in-memory KV namespace.
@@ -160,6 +165,8 @@ The Worker test suite (`workers/contact-form/test/index.test.ts`) covers method 
 .
 ├── astro.config.mjs               # site, output, sitemap, trailingSlash
 ├── package.json                   # site deps + scripts
+├── pnpm-lock.yaml
+├── pnpm-workspace.yaml            # pnpm settings, including dependency build approvals
 ├── src/
 │   ├── pages/                     # index, about, books, contact, thank-you
 │   ├── layouts/BaseLayout.astro   # head, JSON-LD, header/footer, skip-link, CSP
@@ -174,14 +181,14 @@ The Worker test suite (`workers/contact-form/test/index.test.ts`) covers method 
 
 ## Where secrets and config live
 
-| Value | Where | Notes |
-|---|---|---|
-| `PUBLIC_BUTTONDOWN_USERNAME` | Local `.env` + GitHub Actions Variable | Public, inlined into HTML |
-| `PUBLIC_CONTACT_FORM_ENDPOINT` | Local `.env` + GitHub Actions Variable | Public, the Worker URL |
-| `PUBLIC_TURNSTILE_SITE_KEY` | Local `.env` + GitHub Actions Variable | Public, contact page only |
-| `BREVO_API_KEY` | Worker secret (`wrangler secret put`) | Private, never in repo or build |
-| `TURNSTILE_SECRET` | Worker secret (`wrangler secret put`) | Private, never in repo or build |
-| `CLOUDFLARE_API_TOKEN` | GitHub Actions Secret | For `wrangler deploy` from CI |
+| Value                          | Where                                  | Notes                           |
+| ------------------------------ | -------------------------------------- | ------------------------------- |
+| `PUBLIC_CONTACT_FORM_ENDPOINT` | Local `.env` + GitHub Actions Variable | Public, the Worker URL. Subscribe posts to `{url}/subscribe`. |
+| `BUTTONDOWN_API_KEY`           | Worker secret (`wrangler secret put`)  | Private. Creates the subscriber with no confirmation email. |
+| `PUBLIC_TURNSTILE_SITE_KEY`    | Local `.env` + GitHub Actions Variable | Public, contact page only       |
+| `BREVO_API_KEY`                | Worker secret (`wrangler secret put`)  | Private, never in repo or build |
+| `TURNSTILE_SECRET`             | Worker secret (`wrangler secret put`)  | Private, never in repo or build |
+| `CLOUDFLARE_API_TOKEN`         | GitHub Actions Secret                  | For `wrangler deploy` from CI   |
 
 ## License
 
